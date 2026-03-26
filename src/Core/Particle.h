@@ -1,0 +1,8 @@
+//
+// Created by Meitar Basson on 26/03/2026.
+//
+
+#ifndef FLUID_SIMULATION_CPU_PARTICLE_H
+#define FLUID_SIMULATION_CPU_PARTICLE_H
+
+#endif //FLUID_SIMULATION_CPU_PARTICLE_H

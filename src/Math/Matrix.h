@@ -1,0 +1,273 @@
+#ifndef RENDERER_MATRIX_H
+#define RENDERER_MATRIX_H
+
+#include "Vec.h"
+
+template <typename T, int M, int N>
+struct Matrix {
+private:
+    Vec<T, M> columns[N] = {};
+
+public:
+    Matrix() = default;
+
+    Matrix(T diagVal) {
+        for (int col = 0 ; col < N ; col++) {
+            columns[col] = Vec<T, M>{};
+            if(col < M)
+                columns[col][col] = diagVal;
+        }
+    }
+
+    template <typename... Args>
+    requires (sizeof...(Args) == N) && (... && std::is_same_v<Args, Vec<T, M>>)
+    Matrix(Args... args) : columns { args... } {}
+
+    ~Matrix() = default;
+    Matrix(const Matrix &other) = default;
+    Matrix(Matrix &&other) noexcept = default;
+    Matrix& operator=(const Matrix &other) = default;
+    Matrix& operator=(Matrix &&other) noexcept = default;
+
+    Vec<T, M>& operator[](const int i)
+    {
+        return columns[i];
+    }
+
+    const Vec<T , M>& operator[](const int i) const
+    {
+        return columns[i];
+    }
+
+    template <int K>
+    Matrix<T, M, K> operator*(const Matrix<T, N, K>& other) const
+    {
+        Matrix<T, M, K> res = Matrix<T, M, K>(0);
+        for (int col = 0 ; col < K; col++) {
+            res[col] = (*this) * other[col];
+        }
+        return res;
+    }
+
+    Vec<T, M> operator*(const Vec<T, N>& v) const
+    {
+        Vec<T, M> res = {};
+        for (int col = 0 ; col < N; col++) {
+            res = res + (columns[col] * v[col]);
+        }
+        return res;
+    }
+
+    [[nodiscard]] Matrix<T, N, M> transpose() const
+    {
+        Matrix<T, N, M> res(0);
+        for (int col = 0; col < N; col++) {
+            for (int row = 0; row < M; row++) {
+                res[row][col] = columns[col][row];
+            }
+        }
+        return res;
+    }
+
+    static Matrix identity()
+    {
+        return Matrix{1};
+    }
+
+    static Matrix<double, 4, 4> translation(const Vec3f& v)
+    {
+        Matrix<double, 4, 4> mat;
+
+        mat[0][0] = 1.0f;
+        mat[1][1] = 1.0f;
+        mat[2][2] = 1.0f;
+        mat[3][3] = 1.0f;
+
+        mat[3][0] = v.x();
+        mat[3][1] = v.y();
+        mat[3][2] = v.z();
+
+        return mat;
+    }
+
+    static Matrix<double, 4, 4> scale(const double sx, const double sy, const double sz)
+    {
+
+        Matrix<double, 4, 4> mat;
+
+        mat[0][0] = sx;
+        mat[1][1] = sy;
+        mat[2][2] = sz;
+        mat[3][3] = 1.0f;
+
+        return mat;
+    }
+
+    static Matrix<double, 4, 4> lookat(const Vec3f& eye, const Vec3f& center, const Vec3f& up)
+    {
+        Vec3f z = (eye - center).normalize();
+        Vec3f x = cross(up, z).normalize();
+        Vec3f y = cross(z, x).normalize();
+
+        Matrix<double, 4, 4> res;
+
+        res[0][0] = x.x();
+        res[1][0] = x.y();
+        res[2][0] = x.z();
+
+        res[0][1] = y.x();
+        res[1][1] = y.y();
+        res[2][1] = y.z();
+
+        res[0][2] = z.x();
+        res[1][2] = z.y();
+        res[2][2] = z.z();
+
+        res[3][3] = 1.0f;
+        res[3][0] = -dotProduct(x, eye);
+        res[3][1] = -dotProduct(y, eye);
+        res[3][2] = -dotProduct(z, eye);
+
+        return res;
+    }
+
+    static Matrix<double, 4, 4> projection(const double cameraDist) {
+        // Perspective Projection
+        auto res = Matrix<double, 4, 4>::identity();
+        res[2][3] = -1.f / cameraDist;
+        return res;
+    }
+
+    static Matrix<double, 4, 4> perspective(const double fov,
+                                           const double aspect,
+                                           const double near,
+                                           const double far)
+    {
+        const double angle = GraphicsUtils::angleToRadians(fov);
+        const double f = 1.0f / std::tan(angle / 2.0f);
+        Matrix<double, 4, 4> res;
+
+        res[0][0] = f / aspect;
+        res[1][1] = f;
+        res[2][2] = (far + near) / (near - far);
+        res[2][3] = -1.0f;
+        res[3][2] = (2.0f * far * near) / (near - far);
+
+        return res;
+    }
+
+    static Matrix<double, 4, 4> rotationX(double angle)
+    {
+        static_assert(N == M && N == 4);
+        angle = GraphicsUtils::angleToRadians(angle);
+
+        Matrix<double, 4, 4> res;
+        const double s = std::sin(angle);
+        const double c = std::cos(angle);
+        res[0][0] = 1.0f; res[3][3] = 1.0f;
+        res[1][1] = c;  res[2][1] = -s;
+        res[1][2] = s; res[2][2] = c;
+        return res;
+    }
+
+    static Matrix<double, 4, 4> rotationY(double angle)
+    {
+        static_assert(N == M && N == 4);
+        angle = GraphicsUtils::angleToRadians(angle);
+
+
+        Matrix<double, 4, 4> res;
+        const double s = std::sin(angle);
+        const double c = std::cos(angle);
+        res[1][1] = 1.0f; res[3][3] = 1.0f;
+        res[0][0] = c;  res[2][0] = s;
+        res[0][2] = -s; res[2][2] = c;
+        return res;
+    }
+
+
+    static Matrix<double, 4, 4> rotationZ(double angle)
+    {
+        static_assert(N == M && N == 4);
+        angle = GraphicsUtils::angleToRadians(angle);
+
+        Matrix<double, 4, 4> res;
+        const double s = std::sin(angle);
+        const double c = std::cos(angle);
+        res[2][2] = 1.0f; res[3][3] = 1.0f;
+        res[0][0] = c; res[1][0] = -s;
+        res[0][1] = s; res[1][1] = c;
+        return res;
+    }
+
+    static Matrix<double, 4, 4> shear(const double xy, const double xz,
+                                     const double yx, const double yz,
+                                     const double zx, const double zy)
+    {
+        Matrix<double, 4, 4> res;
+        res[0][0] = 1.0f; res[1][1] = 1.0f, res[2][2] = 1.0f, res[3][3] = 1.0f;
+        res[1][0] = xy;
+        res[2][0] = xz;
+        res[0][1] = yx;
+        res[2][1] = yz;
+        res[0][2] = zx;
+        res[1][2] = zy;
+
+        return res;
+    }
+
+    static Matrix<double, 4, 4> viewport(const double x,
+                                        const  double y,
+                                        const double w,
+                                        const double h)
+    {
+        Matrix<double, 4, 4> m;
+
+        m[0][0] = w / 2.f;
+        m[1][1] = h / 2.f;
+        m[2][2] = 0.5;
+
+        m[3][0] = x + w / 2.f;
+        m[3][1] = y + h / 2.f;
+        m[3][2] = 0.5;
+        m[3][3] = 1.0;
+
+        return m;
+    }
+
+    [[nodiscard]] Matrix<double, 3, 3> inverseTranspose3x3() const
+    {
+        Matrix<double, 3, 3> res;
+
+        const double m00 = columns[0][0], m01 = columns[1][0], m02 = columns[2][0];
+        const double m10 = columns[0][1], m11 = columns[1][1], m12 = columns[2][1];
+        const double m20 = columns[0][2], m21 = columns[1][2], m22 = columns[2][2];
+
+        double det = m00 * (m11 * m22 - m12 * m21) -
+                    m01 * (m10 * m22 - m12 * m20) +
+                    m02 * (m10 * m21 - m11 * m20);
+
+        if (std::abs(det) < GraphicsUtils::EPSILON) return {1.0f};
+
+        const double invDet = 1.0f / det;
+
+        res[0][0] =  (m11 * m22 - m12 * m21) * invDet;
+        res[0][1] = -(m10 * m22 - m12 * m20) * invDet;
+        res[0][2] =  (m10 * m21 - m11 * m20) * invDet;
+
+        res[1][0] = -(m01 * m22 - m02 * m21) * invDet;
+        res[1][1] =  (m00 * m22 - m02 * m20) * invDet;
+        res[1][2] = -(m00 * m21 - m01 * m20) * invDet;
+
+        res[2][0] =  (m01 * m12 - m02 * m11) * invDet;
+        res[2][1] = -(m00 * m12 - m02 * m10) * invDet;
+        res[2][2] =  (m00 * m11 - m01 * m10) * invDet;
+
+        return res;
+    }
+};
+
+using Matrix4f4 = Matrix<double, 4, 4>;
+using Matrix3f3 = Matrix<double, 3, 3>;
+
+#endif //RENDERER_MATRIX_H
