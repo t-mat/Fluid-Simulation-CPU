@@ -29,12 +29,13 @@ public:
     TVec gravity;
 
     float h2;
-    constexpr static float sigma = 0.4f;
-    constexpr static float tensionThreshold = 4.0f;
+    constexpr static float sigma = 0.0728f;
+    constexpr static float tensionThreshold = 0.3f;
 
     SPHSolver(const float h_val, const float m_val, const float r_density,
               const float gas_const, const float visc, const TVec grav)
         : h(h_val), mass(m_val), restDensity(r_density), gasConstant(gas_const), viscosity(visc), gravity(grav), hash(h_val) {
+        static_assert(Dim == 2 || Dim == 3, "SPHSolver only supports 2D or 3D");
         updateKernelConstants();
     }
 
@@ -50,7 +51,7 @@ public:
             poly6LapCoef = -48.0f / (GraphicsUtils::PI * h8);
             spikyGradCoef = -30.0f / (GraphicsUtils::PI * h5);
             viscosityLapCoef = 40.0f / (GraphicsUtils::PI * h5);
-        } else if (Dim == 3) {
+        } else {
             const float h6 = std::pow(h, 6);
             const float h9 = std::pow(h, 9);
 
@@ -59,9 +60,6 @@ public:
             poly6LapCoef = poly6GradCoef;
             spikyGradCoef = -45.0f / (GraphicsUtils::PI * h6);
             viscosityLapCoef = 45.0f / (GraphicsUtils::PI * h6);
-        } else {
-            // TODO: Throw an error.
-            exit(0);
         }
     }
 
@@ -82,7 +80,7 @@ public:
                     particles.emplace_back(Point2(px, py), mass);
                 }
             }
-        } else if (Dim == 3) {
+        } else {
             const float offsetZ = static_cast<float>(zParticles - 1) * spacing * 0.5f;
             for (int x = 0 ; x < xParticles; x++) {
                 for (int y = 0; y < yParticles; y++) {
@@ -100,7 +98,7 @@ public:
     void update(const float dt) {
         if constexpr (Dim == 2) {
             hash.build_2D(particles);
-        } else if (Dim == 3) {
+        } else {
             hash.build_3D(particles);
         }
 
@@ -144,21 +142,25 @@ private:
 
     TVec SpikyGradient(const TVec& r, float rLength) const {
         TVec rSafe = r;
+        float safeLength = rLength;
+
         if (rLength <= GraphicsUtils::EPSILON) {
             if constexpr (Dim == 2) {
                 rSafe = { 0.001f, 0.001f };
-            } else if (Dim == 3) {
+                safeLength = 0.001414;
+            } else {
                 rSafe = { 0.001f, 0.001f, 0.001f };
+                safeLength = 0.001732;
             }
         } else if (rLength >= h) {
             return TVec{};
         }
 
-        const double term = h - rLength;
+        const double term = h - safeLength;
         if constexpr (Dim == 2) {
-            return (rSafe / rLength) * spikyGradCoef * term;
-        } else if (Dim == 3) {
-            return (rSafe / rLength) * spikyGradCoef * term * term;
+            return (rSafe / safeLength) * spikyGradCoef * term;
+        } else {
+            return (rSafe / safeLength) * spikyGradCoef * term * term;
         }
         return TVec{};
     }
@@ -181,10 +183,9 @@ private:
                 std::vector<uint32_t> localNeighbors;
                 if constexpr (Dim == 2) {
                     localNeighbors.reserve(MAX_NEIGHBORS_RESERVED_2D);
-                } else if (Dim == 3) {
+                } else {
                     localNeighbors.reserve(MAX_NEIGHBORS_RESERVED_3D);
                 }
-                std::vector<uint8_t> seen(numParticles, 0);
 
                 for (int i = startIdx; i < endIdx; ++i) {
                     auto &p_i = particles[i];
@@ -193,20 +194,12 @@ private:
                     getNeighborsIds(p_i, localNeighbors);
 
                     for (const auto &neighborIdx: localNeighbors) {
-                        if (seen[neighborIdx]) continue;
-                        seen[neighborIdx] = 1;
 
                         const auto &neighbor = particles[neighborIdx];
                         const TVec rVec = neighbor.position - p_i.position;
                         const float r2 = rVec.lengthSquared();
                         p_i.density += (neighbor.mass * Poly6(rVec, r2));
                     }
-
-                    // TODO: Consider clear seen?
-                    for (const auto &neighborIdx : localNeighbors) {
-                        seen[neighborIdx] = 0;
-                    }
-
                     p_i.pressure = std::max(0.0f, gasConstant * (p_i.density - restDensity));
                 }
             });
@@ -215,8 +208,6 @@ private:
     }
 
     void computeForces() {
-        // TODO: Consider saving as part of the struct.
-
         const int numParticles = particles.size();
         const u_int numThreads = std::thread::hardware_concurrency();
         const int chunkSize = (numParticles + numThreads - 1) / numThreads;
@@ -229,10 +220,9 @@ private:
                 std::vector<uint32_t> localNeighbors;
                 if constexpr (Dim == 2) {
                     localNeighbors.reserve(MAX_NEIGHBORS_RESERVED_2D);
-                } else if (Dim == 3) {
+                } else {
                     localNeighbors.reserve(MAX_NEIGHBORS_RESERVED_3D);
                 }
-                std::vector<uint8_t> seen(numParticles, 0);
 
                 for (int i = startIdx; i < endIdx; ++i) {
                     TVec pressureForce{}, viscosityForce{}, normal{};
@@ -246,9 +236,7 @@ private:
                     getNeighborsIds(p_i, localNeighbors);
 
                     for (const auto &neighborIdx : localNeighbors) {
-                        // TODO: Check if this is the correct way to avoid duplications.
-                        if (i == neighborIdx || seen[neighborIdx]) continue;
-                        seen[neighborIdx] = 1;
+                        if (i == neighborIdx) continue;
 
                         const auto &neighbor = particles[neighborIdx];
                         const TVec rVec = p_i.position - neighbor.position;
@@ -260,15 +248,11 @@ private:
                         const float pressure_j = neighbor.pressure;
 
                         const float rLength = std::sqrt(r2);
-                        pressureForce -= neighbor.mass * (pressure_i / (rho_i * rho_j) + pressure_j / (rho_j * rho_j)) * SpikyGradient(rVec, rLength);
+                        pressureForce -= neighbor.mass * (pressure_i / (rho_i * rho_i) + pressure_j / (rho_j * rho_j)) * SpikyGradient(rVec, rLength);
                         viscosityForce += viscosity * neighbor.mass * (neighbor.velocity - p_i.velocity) / (rho_i * rho_j) * ViscosityLaplacian(rLength);
 
                         normal += (neighbor.mass / rho_j) * Poly6Gradient(rVec, r2);
                         laplacianC += (neighbor.mass / rho_j) * Poly6Laplacian(rVec, r2);
-                    }
-
-                    for (const auto &neighborIdx : localNeighbors) {
-                        seen[neighborIdx] = 0;
                     }
 
                     TVec tensionForce{};
@@ -294,8 +278,8 @@ private:
             float MAX_VELOCITY = 1.0f;
             if constexpr (Dim == 2) {
                 MAX_VELOCITY = 10.0f;
-            } else if (Dim == 3) {
-                MAX_VELOCITY = 4.0f;
+            } else {
+                MAX_VELOCITY = 3.0f;
             }
             ThreadPool::instance().enqueue([this, t, chunkSize, numParticles, dt, MAX_VELOCITY]() {
                 const int startIdx = t * chunkSize;
@@ -307,9 +291,9 @@ private:
                     p.velocity += p.force * dt;
                     p.velocity = p.velocity * 0.999f;
 
-                    // TODO: Avoid length?
-                    const double speed = p.velocity.length();
-                    if (speed > MAX_VELOCITY) {
+                   const float MAX_VEL_SQ = MAX_VELOCITY * MAX_VELOCITY;
+                    if (p.velocity.lengthSquared() > MAX_VEL_SQ) {
+                        const float speed = p.velocity.length();
                         p.velocity = (p.velocity / speed) * MAX_VELOCITY;
                     }
                     p.position += p.velocity * dt;
@@ -322,8 +306,8 @@ private:
 
     static void resolveBoundaries(TParticle &p) {
         if constexpr (Dim == 2) {
-            const Vec2f boxMin = {-5.0f, 0.0f};
-            const Vec2f boxMax = {5.0f, 10.0f};
+            const Vec2f boxMin = {-8.0f, 0.0f};
+            const Vec2f boxMax = {8.0f, 10.0f};
 
             constexpr float d = -0.3f;
             for (int i = 0; i < 2 ; ++i) {
@@ -337,9 +321,9 @@ private:
                     p.velocity[i] *= d;
                 }
             }
-        } else if (Dim == 3) {
-            const Vec3f boxMin = { -1.2f, 0.0f, -1.2f };
-            const Vec3f boxMax = { 1.2f, 10.0f, 1.2f };
+        } else {
+            const Vec3f boxMin = { -2.0f, 0.0f, -1.6f };
+            const Vec3f boxMax = { 2.0f, 10.0f, 1.6f };
 
             constexpr float wallDamping = -0.5f;
             constexpr float floorDamping = -0.1f;
@@ -376,7 +360,7 @@ private:
 
         if constexpr (Dim == 2) {
             hash.queryNeighbors_2D(ix, iy, neighbors);
-        } else if (Dim == 3) {
+        } else {
             const int iz = static_cast<int>(std::floor((p.position.z() + 10.0f) / h));
             hash.queryNeighbors_3D(ix, iy, iz, neighbors);
         }
