@@ -37,6 +37,17 @@ public:
         : h(h_val), mass(m_val), restDensity(r_density), gasConstant(gas_const), viscosity(visc), gravity(grav), hash(h_val) {
         static_assert(Dim == 2 || Dim == 3, "SPHSolver only supports 2D or 3D");
         updateKernelConstants();
+
+        int numThreads = std::thread::hardware_concurrency();
+        if (numThreads == 0) numThreads = 1;
+        threadContexts.resize(numThreads);
+        for (auto &ctx : threadContexts) {
+            if constexpr (Dim == 2) {
+                ctx.localNeighbors.reserve(MAX_NEIGHBORS_RESERVED_2D);
+            } else {
+                ctx.localNeighbors.reserve(MAX_NEIGHBORS_RESERVED_3D);
+            }
+        }
     }
 
     void updateKernelConstants() {
@@ -114,6 +125,11 @@ private:
     float spikyGradCoef;
     float viscosityLapCoef;
 
+    struct ThreadContext {
+        std::vector<uint32_t> localNeighbors;
+    };
+
+    std::vector<ThreadContext> threadContexts;
     std::vector<TParticle> particles;
     SpatialHash hash;
 
@@ -172,7 +188,7 @@ private:
 
     void computeDensityAndPressure() {
         const int numParticles = particles.size();
-        const u_int numThreads = std::thread::hardware_concurrency();
+        const u_int numThreads = threadContexts.size();
         const int chunkSize = (numParticles + numThreads - 1) / numThreads;
 
         for (int t = 0; t < numThreads; ++t) {
@@ -180,12 +196,7 @@ private:
                 const int startIdx = t * chunkSize;
                 const int endIdx = std::min(startIdx + chunkSize, numParticles);
 
-                std::vector<uint32_t> localNeighbors;
-                if constexpr (Dim == 2) {
-                    localNeighbors.reserve(MAX_NEIGHBORS_RESERVED_2D);
-                } else {
-                    localNeighbors.reserve(MAX_NEIGHBORS_RESERVED_3D);
-                }
+                auto &localNeighbors = threadContexts[t].localNeighbors;
 
                 for (int i = startIdx; i < endIdx; ++i) {
                     auto &p_i = particles[i];
@@ -209,7 +220,7 @@ private:
 
     void computeForces() {
         const int numParticles = particles.size();
-        const u_int numThreads = std::thread::hardware_concurrency();
+        const u_int numThreads = threadContexts.size();
         const int chunkSize = (numParticles + numThreads - 1) / numThreads;
 
         for (int t = 0 ; t < numThreads; ++t) {
@@ -217,13 +228,7 @@ private:
                 const int startIdx = t * chunkSize;
                 const int endIdx = std::min(startIdx + chunkSize, numParticles);
 
-                std::vector<uint32_t> localNeighbors;
-                if constexpr (Dim == 2) {
-                    localNeighbors.reserve(MAX_NEIGHBORS_RESERVED_2D);
-                } else {
-                    localNeighbors.reserve(MAX_NEIGHBORS_RESERVED_3D);
-                }
-
+                auto &localNeighbors = threadContexts[t].localNeighbors;
                 for (int i = startIdx; i < endIdx; ++i) {
                     TVec pressureForce{}, viscosityForce{}, normal{};
                     float laplacianC = 0.0f;
@@ -279,7 +284,7 @@ private:
             if constexpr (Dim == 2) {
                 MAX_VELOCITY = 10.0f;
             } else {
-                MAX_VELOCITY = 3.0f;
+                MAX_VELOCITY = 7.5f;
             }
             ThreadPool::instance().enqueue([this, t, chunkSize, numParticles, dt, MAX_VELOCITY]() {
                 const int startIdx = t * chunkSize;
