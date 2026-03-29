@@ -10,4 +10,5 @@ add_executable(Fluid_Simulation_CPU
         src/Core/SpatialHash.cpp
         src/IO/tgaimage.cpp
         src/Utils/ThreadPool.cpp
+        src/Utils/Render.h
 )

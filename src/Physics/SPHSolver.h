@@ -15,7 +15,7 @@
 template <int Dim>
 struct SPHSolver {
 public:
-    static constexpr int MAX_NEIGHBORS_RESERVED_2D = 1024;
+    static constexpr int MAX_NEIGHBORS_RESERVED_2D = 256;
     static constexpr int MAX_NEIGHBORS_RESERVED_3D = 1024;
 
     using TVec = std::conditional_t<Dim == 2, Vec2f, Vec3f>;
@@ -38,7 +38,7 @@ public:
         static_assert(Dim == 2 || Dim == 3, "SPHSolver only supports 2D or 3D");
         updateKernelConstants();
 
-        int numThreads = std::thread::hardware_concurrency();
+        u_int numThreads = std::thread::hardware_concurrency();
         if (numThreads == 0) numThreads = 1;
         threadContexts.resize(numThreads);
         for (auto &ctx : threadContexts) {
@@ -86,8 +86,8 @@ public:
         if constexpr (Dim == 2) {
             for (int x = 0 ; x < xParticles; x++) {
                 for (int y = 0; y < yParticles; y++) {
-                    const float px = (static_cast<float>(x) * spacing) - offsetX + dis(gen);
-                    const float py = 0.2f + (static_cast<float>(y) * spacing) + dis(gen);
+                    const float px = -2.7f + (static_cast<float>(x) * spacing) - offsetX + dis(gen);
+                    const float py = 0.05f + (static_cast<float>(y) * spacing) + dis(gen);
                     particles.emplace_back(Point2(px, py), mass);
                 }
             }
@@ -280,9 +280,9 @@ private:
         const int chunkSize = (numParticles + numThreads - 1) / numThreads;
 
         for (int t = 0 ; t < numThreads; ++t) {
-            float MAX_VELOCITY = 1.0f;
+            float MAX_VELOCITY;
             if constexpr (Dim == 2) {
-                MAX_VELOCITY = 10.0f;
+                MAX_VELOCITY = 8.0f;
             } else {
                 MAX_VELOCITY = 7.5f;
             }
@@ -311,10 +311,10 @@ private:
 
     static void resolveBoundaries(TParticle &p) {
         if constexpr (Dim == 2) {
-            const Vec2f boxMin = {-8.0f, 0.0f};
-            const Vec2f boxMax = {8.0f, 10.0f};
+            const Vec2f boxMin = {-4.5f, 0.0f};
+            const Vec2f boxMax = {4.5f, 10.0f};
 
-            constexpr float d = -0.3f;
+            constexpr float d = -0.5f;
             for (int i = 0; i < 2 ; ++i) {
                 if (p.position[i] < boxMin[i]) {
                     p.position[i] = boxMin[i];

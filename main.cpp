@@ -1,16 +1,62 @@
 #include <iostream>
+#include "src/Utils/Render.h"
 
-// TIP To <b>Run</b> code, press <shortcut actionId="Run"/> or click the <icon src="AllIcons.Actions.Execute"/> icon in the gutter.
 int main() {
-    // TIP Press <shortcut actionId="RenameElement"/> when your caret is at the <b>lang</b> variable name to see how CLion can help you rename it.
-    auto lang = "C++";
-    std::cout << "Hello and welcome to " << lang << "!\n";
+    std::cout << "Initializing SPH Solver..." << std::endl;
 
-    for (int i = 1; i <= 5; i++) {
-        // TIP Press <shortcut actionId="Debug"/> to start debugging your code. We have set one <icon src="AllIcons.Debugger.Db_set_breakpoint"/> breakpoint for you, but you can always add more by pressing <shortcut actionId="ToggleLineBreakpoint"/>.
-        std::cout << "i = " << i << std::endl;
+    constexpr float hVal = 0.12f;
+
+    /// Init 3D parameters based on experiments done.
+    SPHSolver<3> solver3D(hVal, 0.125f, 800.0f, 350.0f, 25.0f, Vec3f(0.0f, -9.8f, 0.0f));
+    solver3D.init(48, 75, 12, 0.055f); // 24x50x24 = 28,800
+
+    /// Init 2D parameters based on experiments done.
+    // SPHSolver<2> solver2D(hVal, 0.125f, 37.0f, 12.0f, 1.72f, Vec2f(0.0f, -9.8f));
+    // solver2D.init(60, 100, 0, 0.055f); // x, y, z=0, spacing
+
+    constexpr int numFrames = 270;
+    constexpr float frameTime = 1.0f / 60.0f;
+
+    for (int frame = 0; frame < numFrames; frame++) {
+        float currentTime = 0.0f;
+
+        auto physStart = std::chrono::high_resolution_clock::now();
+
+        while (currentTime < frameTime) {
+            constexpr float
+                MAX_DT = 0.005f,
+                MIN_DT = 0.0001f,
+                CFL_FACTOR = 0.4f;
+
+            float maxVelocitySquared = 0.000001f;
+            for (const auto &p: solver3D.getParticles()) {
+                const float particleVelocitySquared = p.velocity.lengthSquared();
+                if (maxVelocitySquared < particleVelocitySquared) {
+                    maxVelocitySquared = particleVelocitySquared;
+                }
+            }
+            const float maxVelocityLength = std::sqrt(maxVelocitySquared);
+
+            /// CFL Condition
+            float physicsDT = CFL_FACTOR * hVal / maxVelocityLength;
+            physicsDT = std::clamp(physicsDT, MIN_DT, MAX_DT);
+            physicsDT = std::min(physicsDT, frameTime - currentTime);
+
+            solver3D.update(physicsDT);
+            currentTime += physicsDT;
+        }
+
+        auto physEnd = std::chrono::high_resolution_clock::now();
+        std::chrono::duration<double, std::milli> framePhysTime = physEnd - physStart;
+
+        if (frame % 10 == 0) {
+            std::cout << "Frame " << frame << " physics calculated in " << framePhysTime.count() << " ms" << std::endl;
+        }
+
+        // renderFrame2D(solver2D, frame);
+        renderFrame(solver3D, frame);
     }
 
+    std::cout << "Simulation finished successfully!" << std::endl;
     return 0;
-    // TIP See CLion help at <a href="https://www.jetbrains.com/help/clion/">jetbrains.com/help/clion/</a>. Also, you can try interactive lessons for CLion by selecting 'Help | Learn IDE Features' from the main menu.
 }
