@@ -31,7 +31,7 @@ As a developer focused on backend architecture and low-level system performance,
 
 ### Build Instructions
 ```bash
-git clone [https://github.com/YourUsername/YourRepoName.git](https://github.com/YourUsername/YourRepoName.git)
+git clone [https://github.com/meitarBass/Fluid-Simulation-CPU]
 cd YourRepoName
 mkdir build && cd build
 cmake ..
