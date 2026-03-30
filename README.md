@@ -1,4 +1,5 @@
-# C++ Multi-Threaded SPH Fluid Simulation 🌊
+# C++ Multi-Threaded SPH Fluid Simulation Based on the 2003 Article 🌊
+Original article link: https://www.researchgate.net/publication/231514052_Particle-Based_Fluid_Simulation_for_Interactive_Applications
 
 A high-performance, multi-threaded 2D and 3D fluid simulation engine built entirely from scratch in modern C++. This project implements the Smoothed-Particle Hydrodynamics (SPH) method, focusing on extreme CPU performance, zero-allocation critical paths, and mathematical stability.
 
@@ -31,7 +32,7 @@ As a developer focused on backend architecture and low-level system performance,
 
 ### Build Instructions
 ```bash
-git clone [https://github.com/meitarBass/Fluid-Simulation-CPU]
+git clone https://github.com/meitarBass/Fluid-Simulation-CPU
 cd YourRepoName
 mkdir build && cd build
 cmake ..
