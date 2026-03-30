@@ -33,8 +33,8 @@ As a developer focused on backend architecture and low-level system performance,
 ### Build Instructions
 ```bash
 git clone https://github.com/meitarBass/Fluid-Simulation-CPU
-cd YourRepoName
+cd Fluid-Simulation-CPU
 mkdir build && cd build
-cmake ..
+cmake -DCMAKE_BUILD_TYPE=Release ..
 make
 ./FluidSim
