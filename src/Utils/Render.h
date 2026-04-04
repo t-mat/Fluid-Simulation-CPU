@@ -47,7 +47,7 @@ inline void renderFrame(RenderContext<3> &context) {
         const float z_depth = p.position.z();
 
         const int screen_x = static_cast<int>((proj_x + 3.5f) / 7.0f * context.image.width());
-        const int screen_y = static_cast<int>((proj_y + 2.0f) / 12.0f * context.image.height());
+        const int screen_y = context.image.height() - 1 - static_cast<int>((proj_y + 2.0f) / 12.0f * context.image.height());
 
         for (int iy = screen_y - radius; iy <= screen_y + radius; ++iy) {
             for (int ix = screen_x - radius; ix <= screen_x + radius; ++ix) {
@@ -99,7 +99,7 @@ inline void renderFrame(RenderContext<3> &context) {
 
     std::ostringstream filename;
     filename << "frame_" << std::setw(4) << std::setfill('0') << context.frameNumber << ".tga";
-    context.image.write_tga_file(filename.str(), true, false);
+    context.image.write_tga_file(filename.str(), false, true);
 
     context.frameNumber++;
 }
@@ -115,7 +115,7 @@ void renderFrame2D(RenderContext<2> &context) {
 
     for (const auto& p : particles) {
         const int screen_x = static_cast<int>((p.position.x() + 5.0f) / 10.0f * context.image.width());
-        const int screen_y = static_cast<int>(p.position.y() / 10.0f * context.image.height());
+        const int screen_y = context.image.height() - 1 - static_cast<int>(p.position.y() / 10.0f * context.image.height());
 
         for (int iy = screen_y - radius; iy <= screen_y + radius; ++iy) {
             for (int ix = screen_x - radius; ix <= screen_x + radius; ++ix) {
@@ -149,7 +149,7 @@ void renderFrame2D(RenderContext<2> &context) {
 
     std::ostringstream filename;
     filename << "frame_" << std::setw(4) << std::setfill('0') << context.frameNumber << ".tga";
-    context.image.write_tga_file(filename.str(), true, false);
+    context.image.write_tga_file(filename.str(), false, true);
 
     context.frameNumber++;
 }
