@@ -40,11 +40,11 @@ int main() {
                 MIN_DT = 0.0001f,
                 CFL_FACTOR = 0.4f;
 
-            float maxVelocitySquared = 0.000001f;
-            for (const auto &p: solver3D.getParticles()) {
-                const float particleVelocitySquared = p.velocity.lengthSquared();
-                if (maxVelocitySquared < particleVelocitySquared) {
-                    maxVelocitySquared = particleVelocitySquared;
+            float maxVelocitySquared = 1e-6f;
+            for (const auto &p : solver3D.getParticles()) {
+                const float vSq = p.velocity.lengthSquared();
+                if (vSq > maxVelocitySquared) {
+                    maxVelocitySquared = vSq;
                 }
             }
             const float maxVelocityLength = std::sqrt(maxVelocitySquared);

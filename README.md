@@ -1,5 +1,5 @@
 # C++ Multi-Threaded SPH Fluid Simulation Based on the 2003 Article 🌊
-Original article link: https://www.researchgate.net/publication/231514052_Particle-Based_Fluid_Simulation_for_Interactive_Applications
+Original article link: [Müller et al. (2003)](https://www.researchgate.net/publication/231514052_Particle-Based_Fluid_Simulation_for_Interactive_Applications)
 
 A high-performance, multi-threaded 2D and 3D fluid simulation engine built entirely from scratch in modern C++. This project implements the Smoothed-Particle Hydrodynamics (SPH) method, focusing on extreme CPU performance, zero-allocation critical paths, and mathematical stability.
 
@@ -10,11 +10,11 @@ A high-performance, multi-threaded 2D and 3D fluid simulation engine built entir
 
 ## 🚀 Engineering Highlights
 
-As a developer focused on backend architecture and low-level system performance, I designed this engine to overcome traditional physics simulation bottlenecks:
+As a developer focused on low-level system performance, I designed this engine to overcome traditional physics simulation bottlenecks:
 
 * **Zero Heap Allocations in Critical Path:** The physics update loop runs with absolutely zero runtime memory allocations. Implemented a `ThreadContext` architecture with pre-allocated memory pools (`std::vector` capacity reservations) for each thread, eliminating heap fragmentation and cache-miss overheads.
 * **Adaptive Time-Stepping (CFL):** Fixed time-steps cause physics explosions in rigid fluids. Implemented dynamic time-step ($\Delta t$) calculation based on the Courant-Friedrichs-Lewy (CFL) condition, analyzing $v_{max}$ per frame to ensure mathematical stability without sacrificing performance.
-* **Spatial Hashing ($O(1)$ Neighbor Search):** Replaced naive $O(N^2)$ particle comparisons with a 3D grid and a prime-number spatial hash table. Particles only query their 27 immediate neighboring cells, dramatically accelerating density and force computations.
+* **Spatial Hashing (Linear $O(n)$ Scaling):** Replaced the naive $O(n^2)$ neighbor search with a 3D prime-number spatial hash table. By partitioning space into a grid, the per-particle neighbor lookup is reduced to $O(1)$ average time, ensuring that the force computation pass scales linearly ($O(n)$) with the particle count.
 * **Multi-Threading Execution:** Built a custom Thread Pool to parallelize the simulation workload. Physics chunks are distributed evenly across all available hardware cores (`std::thread::hardware_concurrency()`) for maximum CPU utilization.
 * **Performance Math Optimization:** Eliminated costly square root operations (`std::sqrt`) within inner loops by comparing squared magnitudes (`lengthSquared()`), utilizing compile-time assertions (`static_assert`) for template safety, and optimizing kernel derivations.
 
@@ -32,7 +32,7 @@ As a developer focused on backend architecture and low-level system performance,
 
 ### Build Instructions
 ```bash
-git clone https://github.com/meitarBass/Fluid-Simulation-CPU
+git clone [https://github.com/meitarBass/Fluid-Simulation-CPU](https://github.com/meitarBass/Fluid-Simulation-CPU)
 cd Fluid-Simulation-CPU
 mkdir build && cd build
 cmake -DCMAKE_BUILD_TYPE=Release ..

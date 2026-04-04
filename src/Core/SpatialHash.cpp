@@ -17,10 +17,12 @@ void SpatialHash::build_3D(const std::vector<Particle_3D>& particles) {
     if (entries.size() != particles.size()) entries.resize(particles.size());
     std::ranges::fill(cellStarts.begin(), cellStarts.end(), EMPTY_CELL);
 
+    const float invH = 1 / cellSize;
+
     for (uint32_t i = 0; i < particles.size(); ++i) {
-        const int ix = static_cast<int>(std::floor((particles[i].position.x() + 10.0) / cellSize));
-        const int iy = static_cast<int>(std::floor((particles[i].position.y() + 10.0) / cellSize));
-        const int iz = static_cast<int>(std::floor((particles[i].position.z() + 10.0) / cellSize));
+        const int ix = static_cast<int>((particles[i].position.x() + 10.0) * invH);
+        const int iy = static_cast<int>((particles[i].position.y() + 10.0) * invH);
+        const int iz = static_cast<int>((particles[i].position.z() + 10.0) * invH);
 
         const uint32_t h_val = hashFunction_3d(ix, iy, iz);
         entries[i] = {h_val, i};
@@ -41,9 +43,11 @@ void SpatialHash::build_2D(const std::vector<Particle_2D>& particles) {
     if (entries.size() != particles.size()) entries.resize(particles.size());
     std::ranges::fill(cellStarts.begin(), cellStarts.end(), EMPTY_CELL);
 
+    const float invH = 1 / cellSize;
+
     for (uint32_t i = 0; i < particles.size(); ++i) {
-        const int ix = static_cast<int>(std::floor((particles[i].position.x() + 10.0) / cellSize));
-        const int iy = static_cast<int>(std::floor((particles[i].position.y() + 10.0) / cellSize));
+        const int ix = static_cast<int>((particles[i].position.x() + 10.0) * invH);
+        const int iy = static_cast<int>((particles[i].position.y() + 10.0) * invH);
 
         const uint32_t h_val = hashFunction_2d(ix, iy);
         entries[i] = {h_val, i};
