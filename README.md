@@ -32,9 +32,10 @@ As a developer focused on low-level system performance, I designed this engine t
 
 ### Build Instructions
 ```bash
-git clone [https://github.com/meitarBass/Fluid-Simulation-CPU](https://github.com/meitarBass/Fluid-Simulation-CPU)
+git clone https://github.com/meitarBass/Fluid-Simulation-CPU
 cd Fluid-Simulation-CPU
 mkdir build && cd build
 cmake -DCMAKE_BUILD_TYPE=Release ..
 make
 ./FluidSim
+```
