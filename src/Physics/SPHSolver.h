@@ -38,7 +38,7 @@ public:
         static_assert(Dim == 2 || Dim == 3, "SPHSolver only supports 2D or 3D");
         updateKernelConstants();
 
-        u_int numThreads = std::thread::hardware_concurrency();
+        unsigned int numThreads = std::thread::hardware_concurrency();
         if (numThreads == 0) numThreads = 1;
         threadContexts.resize(numThreads);
         for (auto &ctx : threadContexts) {
@@ -188,7 +188,7 @@ private:
 
     void computeDensityAndPressure() {
         const int numParticles = particles.size();
-        const u_int numThreads = threadContexts.size();
+        const int numThreads = threadContexts.size();
         const int chunkSize = (numParticles + numThreads - 1) / numThreads;
 
         for (int t = 0; t < numThreads; ++t) {
@@ -220,7 +220,7 @@ private:
 
     void computeForces() {
         const int numParticles = particles.size();
-        const u_int numThreads = threadContexts.size();
+        const int numThreads = threadContexts.size();
         const int chunkSize = (numParticles + numThreads - 1) / numThreads;
 
         for (int t = 0 ; t < numThreads; ++t) {
