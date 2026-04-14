@@ -1,3 +1,4 @@
+#include <chrono>
 #include <iostream>
 #include "src/Utils/Render.h"
 
