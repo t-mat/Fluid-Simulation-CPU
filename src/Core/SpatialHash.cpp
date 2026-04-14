@@ -1,3 +1,5 @@
+#include <algorithm>
+#include <ranges>
 #include "SpatialHash.h"
 
 uint32_t SpatialHash::hashFunction_3d(int x, int y, int z) {
